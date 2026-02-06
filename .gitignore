@@ -5,6 +5,7 @@
 /.pnp
 .pnp.js
 .yarn/install-state.gz
+.pnpm-store/
 
 # testing
 /coverage
@@ -15,6 +16,13 @@
 
 # production
 /build
+dist/
+
+# Anchor / Solana
+anchor/target/
+anchor/.anchor/
+test-ledger/
+.anchor/
 
 # misc
 .DS_Store
@@ -24,9 +32,11 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
 
 # local env files
 .env*.local
+.env
 
 # vercel
 .vercel

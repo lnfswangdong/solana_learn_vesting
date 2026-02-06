@@ -1,97 +1,232 @@
-# template-next-tailwind-counter
+<div align="center">
 
-> [!WARNING]  
-Templates for create-solana-dapp have moved to [this repo](https://github.com/solana-developers/solana-templates).
+# 🔐 Solana Token Vesting Program
 
-## Getting Started
+[![Solana](https://img.shields.io/badge/Solana-1.18-blueviolet?logo=solana)](https://solana.com/)
+[![Anchor](https://img.shields.io/badge/Anchor-0.30.1-blue)](https://www.anchor-lang.com/)
+[![Next.js](https://img.shields.io/badge/Next.js-14-black?logo=next.js)](https://nextjs.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+A decentralized token vesting smart contract on Solana blockchain, enabling companies to manage employee token vesting schedules with cliff periods and linear vesting.
+
+[Features](#-features) • [Quick Start](#-quick-start) • [Architecture](#-architecture) • [Usage](#-usage) • [Testing](#-testing)
+
+</div>
+
+---
+
+## ✨ Features
+
+| Feature | Description |
+|---------|-------------|
+| 🏢 **Company Vesting Accounts** | Create vesting accounts linked to any SPL token |
+| 👥 **Employee Management** | Set up individual vesting schedules per employee |
+| ⏰ **Cliff Period** | Configure cliff time before tokens start vesting |
+| 📈 **Linear Vesting** | Tokens vest linearly between start and end time |
+| 💰 **Claim Tokens** | Employees claim vested tokens anytime after cliff |
+| 🔒 **On-chain Security** | All rules enforced by Solana smart contract |
+
+## 🚀 Quick Start
 
 ### Prerequisites
 
-- Node v18.18.0 or higher
-
-- Rust v1.77.2 or higher
-- Anchor CLI 0.30.1 or higher
-- Solana CLI 1.18.17 or higher
+| Tool | Version | Installation |
+|------|---------|--------------|
+| Node.js | v18+ | [nodejs.org](https://nodejs.org/) |
+| Rust | Latest | [rustup.rs](https://rustup.rs/) |
+| Solana CLI | v1.18+ | [docs.solana.com](https://docs.solana.com/cli/install-solana-cli-tools) |
+| Anchor | v0.30.1 | [anchor-lang.com](https://www.anchor-lang.com/docs/installation) |
+| pnpm | Latest | `npm install -g pnpm` |
 
 ### Installation
 
-#### Clone the repo
+```bash
+# Clone the repository
+git clone https://github.com/lnfswangdong/solana_learn_vesting.git
+cd solana_learn_vesting
 
-```shell
-git clone <repo-url>
-cd <repo-name>
-```
-
-#### Install Dependencies
-
-```shell
+# Install dependencies
 pnpm install
-```
 
-#### Start the web app
+# Build the Anchor program
+pnpm anchor build
 
-```
-pnpm dev
-```
-
-## Apps
-
-### anchor
-
-This is a Solana program written in Rust using the Anchor framework.
-
-#### Commands
-
-You can use any normal anchor commands. Either move to the `anchor` directory and run the `anchor` command or prefix the command with `pnpm`, eg: `pnpm anchor`.
-
-#### Sync the program id:
-
-Running this command will create a new keypair in the `anchor/target/deploy` directory and save the address to the Anchor config file and update the `declare_id!` macro in the `./src/lib.rs` file of the program.
-
-You will manually need to update the constant in `anchor/lib/counter-exports.ts` to match the new program id.
-
-```shell
+# Sync program keys
 pnpm anchor keys sync
 ```
 
-#### Build the program:
+## 🏗 Architecture
 
-```shell
-pnpm anchor-build
+```
+solana_learn_vesting/
+├── 📁 anchor/                    # Solana Program
+│   ├── 📁 programs/counter/src/
+│   │   └── 📄 lib.rs            # Main program logic
+│   ├── 📁 tests/
+│   │   └── 📄 bankrun.spec.ts   # Bankrun tests
+│   ├── 📁 target/
+│   │   ├── 📁 idl/              # Generated IDL
+│   │   └── 📁 types/            # TypeScript types
+│   └── 📄 Anchor.toml           # Anchor config
+├── 📁 src/                       # Next.js Frontend
+│   ├── 📁 app/                  # App router
+│   └── 📁 components/
+│       └── 📁 vesting/          # Vesting components
+└── 📄 package.json
 ```
 
-#### Start the test validator with the program deployed:
+### Program Accounts
 
-```shell
-pnpm anchor-localnet
+```
+┌─────────────────────────────────────────────────────────────┐
+│                     VestingAccount (PDA)                     │
+├─────────────────────────────────────────────────────────────┤
+│  owner: Pubkey          │ Company wallet                    │
+│  mint: Pubkey           │ SPL Token mint                    │
+│  treasury_token_account │ PDA holding vested tokens         │
+│  company_name: String   │ Company identifier                │
+│  treasury_bump: u8      │ Treasury PDA bump                 │
+│  bump: u8               │ Account PDA bump                  │
+└─────────────────────────────────────────────────────────────┘
+                              │
+                              │ has many
+                              ▼
+┌─────────────────────────────────────────────────────────────┐
+│                    EmployeeAccount (PDA)                     │
+├─────────────────────────────────────────────────────────────┤
+│  beneficiary: Pubkey    │ Employee wallet                   │
+│  start_time: i64        │ Vesting start timestamp           │
+│  end_time: i64          │ Vesting end timestamp             │
+│  cliff_time: i64        │ Cliff period end                  │
+│  total_amount: i64      │ Total tokens to vest              │
+│  total_withdrawn: i64   │ Already claimed tokens            │
+│  vesting_account: Pubkey│ Parent vesting account            │
+│  bump: u8               │ Account PDA bump                  │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-#### Run the tests
+### Vesting Timeline
 
-```shell
-pnpm anchor-test
+```
+        cliff_time              now                 end_time
+            │                    │                      │
+────────────┼────────────────────┼──────────────────────┼──────▶ time
+start_time  │                    │                      │
+    │       │◄── No tokens ──►│◄── Linear vesting ──►│
+    │       │    claimable       │    tokens available  │
+    ▼       ▼                    ▼                      ▼
+    
+    ╔═══════╦════════════════════╦═══════════════════════╗
+    ║ CLIFF ║    VESTING PERIOD  ║    FULLY VESTED       ║
+    ╚═══════╩════════════════════╩═══════════════════════╝
 ```
 
-#### Deploy to Devnet
+## 📋 Program Instructions
 
-```shell
-pnpm anchor deploy --provider.cluster devnet
-```
+| Instruction | Description | Accounts |
+|-------------|-------------|----------|
+| `create_vesting_account` | Initialize company vesting | signer, mint, vesting_account, treasury |
+| `create_employee_vesting` | Create employee schedule | owner, beneficiary, vesting_account, employee_account |
+| `claim_tokens` | Claim vested tokens | beneficiary, employee_account, vesting_account, treasury, employee_token_account |
 
-### web
+## 💻 Usage
 
-This is a React app that uses the Anchor generated client to interact with the Solana program.
+### Start Local Development
 
-#### Commands
+```bash
+# Terminal 1: Start local validator
+solana-test-validator
 
-Start the web app
+# Terminal 2: Deploy program
+pnpm anchor deploy
 
-```shell
+# Terminal 3: Start frontend
 pnpm dev
 ```
 
-Build the web app
+Access the app at **http://localhost:3000/counter**
 
-```shell
-pnpm build
+### Create a Vesting Account
+
+1. Connect your wallet (Phantom, Solflare, etc.)
+2. Enter company name
+3. Enter SPL token mint address
+4. Click "Create New Vesting Account"
+
+### Add Employee Vesting
+
+1. Find your company's vesting card
+2. Enter vesting parameters:
+   - **Start Time**: Unix timestamp when vesting begins
+   - **End Time**: Unix timestamp when fully vested
+   - **Cliff Time**: Unix timestamp after which claims are allowed
+   - **Total Amount**: Total tokens to vest (in base units)
+3. Click "Create Employee Vesting Account"
+
+## 🧪 Testing
+
+### Run Bankrun Tests (Fast)
+
+```bash
+pnpm anchor test --skip-local-validator
 ```
+
+### Run with Local Validator
+
+```bash
+# Start validator
+solana-test-validator
+
+# Run tests
+pnpm anchor test
+```
+
+### Test Coverage
+
+| Test | Status |
+|------|--------|
+| Create vesting account | ✅ |
+| Create employee vesting | ✅ |
+| Claim tokens after cliff | ✅ |
+| Reject claim before cliff | ✅ |
+
+## 🛠 Tech Stack
+
+<table>
+<tr>
+<td align="center" width="96">
+<img src="https://raw.githubusercontent.com/AnchorLang/anchor/master/docs/static/logo/anchor-logo.png" width="48" height="48" alt="Anchor" />
+<br>Anchor
+</td>
+<td align="center" width="96">
+<img src="https://avatars.githubusercontent.com/u/35608259?s=200&v=4" width="48" height="48" alt="Solana" />
+<br>Solana
+</td>
+<td align="center" width="96">
+<img src="https://assets.vercel.com/image/upload/v1662130559/nextjs/Icon_light_background.png" width="48" height="48" alt="Next.js" />
+<br>Next.js
+</td>
+<td align="center" width="96">
+<img src="https://raw.githubusercontent.com/remojansen/logo.ts/master/ts.png" width="48" height="48" alt="TypeScript" />
+<br>TypeScript
+</td>
+<td align="center" width="96">
+<img src="https://www.rust-lang.org/logos/rust-logo-512x512.png" width="48" height="48" alt="Rust" />
+<br>Rust
+</td>
+</tr>
+</table>
+
+## 📄 License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+---
+
+<div align="center">
+
+**[⬆ Back to Top](#-solana-token-vesting-program)**
+
+Made with ❤️ for the Solana ecosystem
+
+</div>
